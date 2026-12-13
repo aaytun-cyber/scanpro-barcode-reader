@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101828">
+  <title>SCAN PRO | Wi-Fi kurulumu</title>
+  <style>
+    :root{color-scheme:dark;--bg:#101828;--card:#182438;--muted:#aab8cc;--accent:#4ade80;--line:#30415a}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;padding:24px 16px;background:radial-gradient(ellipse at top,#233653 0,#101828 55%);color:#f4f7fb;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+    main{width:min(100%,520px);margin:auto}
+    .card{background:rgba(24,36,56,.96);border:1px solid var(--line);border-radius:18px;padding:20px;margin:18px 0}
+    h1{margin:4px 0;font-size:2rem}.muted{color:var(--muted)}
+    label{display:block;margin:16px 0 6px;color:var(--muted);font-size:.9rem}
+    input{width:100%;padding:13px;border-radius:10px;border:1px solid var(--line);background:#0e1726;color:#fff;font:inherit}
+    button{width:100%;margin-top:18px;border:0;border-radius:12px;padding:14px;background:var(--accent);color:#08140c;font:700 1rem system-ui}
+    button:disabled{opacity:.55}
+    #message{min-height:1.5em}
+    .eyebrow{color:var(--accent);font-weight:700;letter-spacing:.12em;font-size:.76rem}
+    .language-bar{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-bottom:14px}
+    .language-label{margin:0;font-size:.85rem}
+    .language-select{border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:#0e1726;color:#f4f7fb;font:inherit}
+  </style>
+</head>
+<body>
+<main>
+  <section class="card">
+    <div class="language-bar">
+      <label class="language-label" for="language-select" data-i18n="language">Dil</label>
+      <select class="language-select" id="language-select" aria-label="Dil">
+        <option value="tr">Türkçe</option>
+        <option value="en">English</option>
+      </select>
+    </div>
+    <div class="eyebrow" data-i18n="banner">ESP32-S2 MINI · İLK KURULUM</div>
+    <h1>SCAN PRO Wi-Fi</h1>
+    <p class="muted" data-i18n="intro">Modülün ev Wi-Fi ağına bağlanması için ağ adını ve parolasını girin. Bilgiler cihazda saklanır.</p>
+    <form id="wifi-form">
+      <label for="ssid" data-i18n="ssidLabel">Wi-Fi ağ adı (SSID)</label>
+      <input id="ssid" name="ssid" maxlength="32" autocomplete="off" required>
+      <label for="password" data-i18n="passwordLabel">Wi-Fi parolası</label>
+      <input id="password" name="password" type="password" maxlength="63" autocomplete="new-password">
+      <button id="save" type="submit" data-i18n="saveButton">Ağı kaydet ve bağlan</button>
+    </form>
+    <p id="message" class="muted" aria-live="polite"></p>
+    <p class="muted" data-i18n="afterSave">Bağlantı kurulunca kurulum ağı kapanır. Telefonunuzu tekrar ev Wi-Fi ağına alın ve <strong>https://scanpro.local</strong> adresini açın.</p>
+  </section>
+</main>
+<script>
+(() => {
+  const text = {
+    tr: {
+      pageTitle: 'SCAN PRO | Wi-Fi kurulumu',
+      language: 'Dil',
+      banner: 'ESP32-S2 MINI · İLK KURULUM',
+      intro: 'Modülün ev Wi-Fi ağına bağlanması için ağ adını ve parolasını girin. Bilgiler cihazda saklanır.',
+      ssidLabel: 'Wi-Fi ağ adı (SSID)',
+      passwordLabel: 'Wi-Fi parolası',
+      saveButton: 'Ağı kaydet ve bağlan',
+      afterSave: 'Bağlantı kurulunca kurulum ağı kapanır. Telefonunuzu tekrar ev Wi-Fi ağına alın ve https://scanpro.local adresini açın.',
+      saving: 'Wi-Fi bilgileri kaydediliyor…',
+      saved: 'Kaydedildi. Modül Wi-Fi ağına bağlanıyor…',
+      saveFailed: 'Ayarlar kaydedilemedi. Wi-Fi bilgilerini kontrol edip yeniden deneyin.'
+    },
+    en: {
+      pageTitle: 'SCAN PRO | Wi-Fi setup',
+      language: 'Language',
+      banner: 'ESP32-S2 MINI · FIRST-TIME SETUP',
+      intro: 'Enter your home Wi-Fi name and password to connect the module. The details are stored on the device.',
+      ssidLabel: 'Wi-Fi network name (SSID)',
+      passwordLabel: 'Wi-Fi password',
+      saveButton: 'Save network and connect',
+      afterSave: 'After it connects, the setup network will close. Reconnect your phone to your home Wi-Fi, then open https://scanpro.local.',
+      saving: 'Saving Wi-Fi details…',
+      saved: 'Saved. The module is connecting to Wi-Fi…',
+      saveFailed: 'Could not save the settings. Check the Wi-Fi details and try again.'
+    }
+  };
+  const languageSelect = document.getElementById('language-select');
+  const form = document.getElementById('wifi-form');
+  const button = document.getElementById('save');
+  const message = document.getElementById('message');
+  const langKey = 'scanpro-ui-language';
+  let language = 'tr';
+  try {
+    const saved = localStorage.getItem(langKey);
+    if (saved === 'tr' || saved === 'en') language = saved;
+  } catch (_) {}
+
+  function t(key) { return text[language][key] || text.tr[key] || key; }
+  function setMessage(key) {
+    message.dataset.i18nKey = key;
+    message.textContent = t(key);
+  }
+  function applyLanguage() {
+    document.documentElement.lang = language;
+    document.title = t('pageTitle');
+    languageSelect.value = language;
+    languageSelect.setAttribute('aria-label', t('language'));
+    document.querySelectorAll('[data-i18n]').forEach(element => {
+      element.textContent = t(element.dataset.i18n);
+    });
+    document.querySelectorAll('[data-i18n-key]').forEach(element => {
+      element.textContent = t(element.dataset.i18nKey);
+    });
+  }
+
+  languageSelect.addEventListener('change', () => {
+    language = languageSelect.value === 'en' ? 'en' : 'tr';
+    try { localStorage.setItem(langKey, language); } catch (_) {}
+    applyLanguage();
+  });
+
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    button.disabled = true;
+    setMessage('saving');
+    try {
+      const response = await fetch('/api/wifi', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ssid: document.getElementById('ssid').value.trim(),
+          password: document.getElementById('password').value
+        })
+      });
+      const data = await response.json();
+      if (!response.ok || !data.ok) throw new Error('save');
+      setMessage('saved');
+    } catch (_) {
+      setMessage('saveFailed');
+      button.disabled = false;
+    }
+  });
+
+  applyLanguage();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101828">
+  <title>SCAN PRO | Yerel Barkod</title>
+  <style>
+    :root { color-scheme:dark; --bg:#101828; --card:#182438; --muted:#aab8cc; --accent:#4ade80; --line:#30415a; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; padding:24px 16px calc(24px + env(safe-area-inset-bottom)); background:radial-gradient(ellipse at top,#233653 0,#101828 55%); color:#f4f7fb; font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
+    main { width:min(100%,620px); margin:auto; } header { margin:8px 0 22px; }
+    .eyebrow { color:var(--accent); font-weight:700; letter-spacing:.12em; font-size:.76rem; }
+    h1 { margin:5px 0; font-size:clamp(1.8rem,7vw,2.5rem); line-height:1.1; }
+    header p,.hint { color:var(--muted); }
+    .card { background:rgba(24,36,56,.96); border:1px solid var(--line); border-radius:18px; padding:18px; margin:14px 0; box-shadow:0 14px 35px #0002; }
+    .status { display:flex; gap:10px; align-items:center; min-height:28px; font-weight:600; }
+    .dot { width:10px;height:10px;border-radius:50%;background:#fbbf24;flex:none; }.dot.ok { background:var(--accent); }.dot.error { background:#fb7185; }
+    video { display:block; width:100%; max-height:55vh; min-height:180px; object-fit:cover; background:#090e17; border-radius:12px; margin-top:14px; }
+    .buttons { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px; }
+    button { border:0; border-radius:12px; padding:13px 12px; min-height:48px; font:700 1rem system-ui; cursor:pointer; color:#08140c; background:var(--accent); }
+    button.secondary { background:#34445c; color:#f4f7fb; } button:disabled { opacity:.5; cursor:not-allowed; }
+    #stop { width:100%; margin-top:10px; }
+    .enter-card { padding:14px 18px; }
+    .enter-toggle { display:flex; align-items:flex-start; gap:12px; cursor:pointer; }
+    .enter-toggle input { width:20px; height:20px; margin:2px 0 0; accent-color:var(--accent); flex:none; }
+    .enter-copy { display:grid; gap:2px; }
+    .enter-title { font-weight:700; }
+    .enter-hint { color:var(--muted); font-size:.88rem; }
+    .label { display:block; color:var(--muted); font-size:.86rem; margin-bottom:6px; }
+    #result { overflow-wrap:anywhere; font-size:1.35rem; font-weight:700; min-height:1.6em; }
+    .hint { font-size:.9rem; margin:10px 0 0; }.notice { border-left:3px solid #fbbf24; padding-left:12px; }
+    code { color:#d3e4ff; }
+    .language-bar { display:flex; justify-content:flex-end; align-items:center; gap:8px; margin:0 0 10px; }
+    .language-label { color:var(--muted); font-size:.85rem; }
+    .language-select { border:1px solid var(--line); border-radius:9px; padding:7px 10px; background:#0e1726; color:#f4f7fb; font:inherit; }
+    @media(max-width:390px) { .card { padding:14px; } .buttons { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="language-bar">
+      <label class="language-label" for="language-select" data-i18n="language">Dil</label>
+      <select class="language-select" id="language-select" aria-label="Dil">
+        <option value="tr">Türkçe</option>
+        <option value="en">English</option>
+      </select>
+    </div>
+    <div class="eyebrow" data-i18n="banner">ESP32-S2 MINI · USB HID · YEREL HTTPS · v3.0.5 · copyright CMA</div>
+    <h1>SCAN PRO</h1>
+  </header>
+  <section class="card">
+    <div class="status"><span id="dot" class="dot"></span><span id="status" data-i18n-key="modeSelect">Tarama modunu seçin.</span></div>
+    <video id="video" playsinline muted></video>
+    <div class="buttons">
+      <button id="continuous" type="button" data-i18n="continuous">Barkod Sürekli</button>
+      <button id="single" type="button" data-i18n="single">Barkod Oku</button>
+    </div>
+    <button id="stop" class="secondary" type="button" disabled data-i18n="stop">Durdur</button>
+    <p id="cameraHint" class="hint" data-i18n="cameraHint">Arka kamera seçilir. İlk kullanımda kamera izni verin; net bir EAN-13 barkodu kadrajda tutun.</p>
+  </section>
+  <section class="card">
+    <span class="label" data-i18n="lastBarcode">Son okunan barkod</span>
+    <div id="result" aria-live="polite" data-i18n="noneScanned">Henüz barkod okunmadı</div>
+    <div class="buttons">
+      <button id="copy" class="secondary" type="button" disabled data-i18n="copy">Barkodu Kopyala</button>
+      <button id="clear" class="secondary" type="button" data-i18n="clear">Sonucu Temizle</button>
+    </div>
+    <p id="delivery" class="hint" data-i18n-key="deliveryPending">Doğrulanan barkod ESP32’ye gönderilir.</p>
+  </section>
+  <section class="card enter-card">
+    <label class="enter-toggle" for="enter-toggle">
+      <input id="enter-toggle" type="checkbox" checked>
+      <span class="enter-copy">
+        <span class="enter-title" data-i18n="enterLabel">Barkoddan sonra Enter gönder</span>
+        <span class="enter-hint" data-i18n="enterHint">Enter desteklemeyen uygulamalarda bu seçeneği kapatın.</span>
+      </span>
+    </label>
+  </section>
+  <section class="card">
+    <div class="status"><span id="usb-dot" class="dot"></span><span id="usb-status" data-i18n-key="usbWait">Bilgisayarın USB bağlantısı bekleniyor.</span></div>
+    <p class="hint" data-i18n="usbInfo">ESP32-S2 Mini’yi USB veri kablosuyla bilgisayara bağlayın. Bilgisayarda metni yazacağınız alanı seçin. Barkod okunduğunda metin, Enter seçeneği açıksa Enter gönderilir.</p>
+  </section>
+  <section class="card notice">
+    <strong data-i18n="secureTitle">Güvenli yerel bağlantı</strong>
+    <p class="hint" data-i18n="secureInfo">Telefon ve ESP32 aynı Wi-Fi ağında olmalı. Kameranın açılması için telefonda SCAN PRO kök sertifikasına güven verilmiş olmalı. Kamera görüntüsü telefondan çıkmaz; barkod metni yerel ESP32’ye iletilir.</p>
+  </section>
+  <section class="card" id="ota-card">
+    <h2 data-i18n="otaTitle">Yazılım güncelleme</h2>
+    <p class="hint" data-i18n="otaInfo">IDF v6.1 ile derlenen yeni firmware .bin dosyasını seçin.</p>
+    <label class="label" for="ota-file" data-i18n="firmwareLabel">Firmware dosyası</label>
+    <input id="ota-file" type="file" accept=".bin,application/octet-stream">
+    <div class="buttons"><button id="ota-button" type="button" data-i18n="otaButton">OTA ile yükle</button></div>
+    <p id="ota-status" class="hint" aria-live="polite"></p>
+  </section>
+</main>
+<script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
+
+<script>
+window.scanproI18n = (() => {
+  const strings = {
+    tr: {
+      pageTitle:'SCAN PRO | Yerel Barkod', language:'Dil',
+      banner:'ESP32-S2 MINI · USB HID · YEREL HTTPS · v3.0.5 · copyright CMA',
+      modeSelect:'Tarama modunu seçin.', continuous:'Barkod Sürekli', single:'Barkod Oku', stop:'Durdur',
+      cameraHint:'Arka kamera seçilir. İlk kullanımda kamera izni verin; net bir EAN-13 barkodu kadrajda tutun.',
+      lastBarcode:'Son okunan barkod', noneScanned:'Henüz barkod okunmadı', copy:'Barkodu Kopyala', clear:'Sonucu Temizle',
+      deliveryPending:'Doğrulanan barkod ESP32’ye gönderilir.',
+      usbWait:'Bilgisayarın USB bağlantısı bekleniyor.', usbReady:'USB klavye bilgisayara bağlı ve hazır.',
+      usbInfo:'ESP32-S2 Mini’yi USB veri kablosuyla bilgisayara bağlayın. Bilgisayarda metni yazacağınız alanı seçin. Barkod okunduğunda metin, Enter seçeneği açıksa Enter gönderilir.',
+      secureTitle:'Güvenli yerel bağlantı',
+      secureInfo:'Telefon ve ESP32 aynı Wi-Fi ağında olmalı. Kameranın açılması için telefonda SCAN PRO kök sertifikasına güven verilmiş olmalı. Kamera görüntüsü telefondan çıkmaz; barkod metni yerel ESP32’ye iletilir.',
+      otaTitle:'Yazılım güncelleme', otaInfo:'IDF v6.1 ile derlenen yeni firmware .bin dosyasını seçin.',
+      firmwareLabel:'Firmware dosyası', otaButton:'OTA ile yükle',
+      enterLabel:'Barkoddan sonra Enter gönder', enterHint:'Enter desteklemeyen uygulamalarda bu seçeneği kapatın.',
+      deliveryQueuedEnter:'Barkod USB klavyeye gönderiliyor; sonunda Enter basılacak.',
+      deliveryQueuedNoEnter:'Barkod USB klavyeye gönderiliyor; Enter gönderilmeyecek.',
+      secureRequired:'Güvenli HTTPS bağlantısı gerekli.', cameraUnsupported:'Bu tarayıcı kamera erişimini sunmuyor.',
+      cameraHintSecure:'Tarayıcıyı güncelleyin ve https://scanpro.local adresini kullandığınızı doğrulayın.',
+      zxingUnavailable:'Barkod kütüphanesi yüklenemedi.',
+      cameraHintCdn:'ZXing dosyası için internet bağlantısını kontrol edip sayfayı yenileyin.',
+      singleOpening:'Tek barkod için kamera açılıyor…', continuousOpening:'Sürekli okuma için kamera açılıyor…',
+      validEanWaiting:'Geçerli EAN-13 barkod bekleniyor…',
+      matchingRead:'Barkod eşleşmesi bekleniyor… {count}/{total}',
+      barcodeReadContinuous:'Barkod okundu. Sürekli modda yeni barkod bekleniyor.',
+      singleCameraReady:'Arka kamera açık. EAN-13 barkodu kadrajda tutun.',
+      continuousCameraReady:'Sürekli okuma açık. Yeni EAN-13 barkodları bekleniyor.',
+      singleDone:'Barkod okundu. Tekli okuma tamamlandı; kamera kapandı.',
+      scanStopped:'Tarama durduruldu; kamera kapandı.',
+      cameraPermissionDenied:'Kamera izni reddedildi.',
+      cameraNotFound:'Arka kamera bulunamadı veya kullanılamıyor.',
+      cameraNotReadable:'Kamera başka bir uygulama tarafından kullanılıyor olabilir.',
+      cameraStartFailed:'Kamera başlatılamadı: {error}',
+      cameraPermissionHint:'Kamera iznini verip yeniden deneyin.',
+      cameraLookupHint:'Arka kamera bulunamadı veya kullanılamıyor.',
+      cameraBusyHint:'Kamerayı kullanan diğer uygulamayı kapatıp yeniden deneyin.',
+      deliverySending:'Doğrulanan barkod ESP32’ye gönderiliyor…',
+      deliveryQueued:'Barkod USB klavyeye gönderiliyor; sonunda Enter basılacak.',
+      deliveryNoUsb:'Barkod okundu ve bip sesi verildi. S2 Mini’yi USB veri kablosuyla bilgisayara bağlayın.',
+      deliveryUnsupported:'Barkod okundu; bilgisayar klavyesine uygun olmayan karakter içeriyor.',
+      deliveryBusy:'USB klavye meşgul; bu barkodu tekrar okutun.',
+      deliveryNotReady:'USB klavye henüz hazır değil; barkod ekranda saklandı.',
+      deliveryConnectionFailed:'ESP32 bağlantısı başarısız. Telefon ve kartın aynı Wi-Fi ağında olduğunu kontrol edin.',
+      barcodeSendFailed:'Barkod okundu; cihaza gönderilemedi.',
+      queueFull:'Gönderim kuyruğu dolu. Biraz bekleyip yeniden okutun.',
+      copied:'Barkod panoya kopyalandı.', clipboardUnsupported:'Panoya kopyalama bu tarayıcıda desteklenmiyor.',
+      newBarcodeWaiting:'Yeni barkod bekleniyor.',
+      otaFileRequired:'Önce firmware .bin dosyasını seçin.',
+      otaConfirm:'Seçilen firmware karta yüklenecek ve cihaz yeniden başlayacak. Devam edilsin mi?',
+      otaUploading:'Firmware yükleniyor…', otaComplete:'Yükleme tamamlandı. Cihaz yeniden başlıyor…',
+      otaFailed:'OTA yüklemesi başarısız.'
+    },
+    en: {
+      pageTitle:'SCAN PRO | Local Barcode', language:'Language',
+      banner:'ESP32-S2 MINI · USB HID · LOCAL HTTPS · v3.0.5 · copyright CMA',
+      modeSelect:'Choose a scan mode.', continuous:'Continuous Scan', single:'Scan Once', stop:'Stop',
+      cameraHint:'The rear camera is selected. Allow camera access the first time and keep a clear EAN-13 barcode in frame.',
+      lastBarcode:'Last barcode', noneScanned:'No barcode scanned yet', copy:'Copy Barcode', clear:'Clear Result',
+      deliveryPending:'A verified barcode is sent to the ESP32.',
+      usbWait:'Waiting for the computer USB connection.', usbReady:'USB keyboard is connected and ready.',
+      usbInfo:'Connect the ESP32-S2 Mini to the computer with a USB data cable. Select the field where text should be entered. The barcode is sent after scanning; Enter is sent only when the option is enabled.',
+      secureTitle:'Secure local connection',
+      secureInfo:'The phone and ESP32 must use the same Wi-Fi network. Trust the SCAN PRO root certificate on the phone to allow camera access. Video stays on the phone; only barcode text is sent to the local ESP32.',
+      otaTitle:'Software Update', otaInfo:'Choose the new firmware .bin file built with IDF v6.1.',
+      firmwareLabel:'Firmware file', otaButton:'Upload with OTA',
+      enterLabel:'Send Enter after barcode', enterHint:'Turn this off for apps that do not support Enter.',
+      deliveryQueuedEnter:'Sending the barcode to the USB keyboard, followed by Enter.',
+      deliveryQueuedNoEnter:'Sending the barcode to the USB keyboard without Enter.',
+      secureRequired:'A secure HTTPS connection is required.', cameraUnsupported:'This browser does not provide camera access.',
+      cameraHintSecure:'Update your browser and make sure you are using https://scanpro.local.',
+      zxingUnavailable:'The barcode library could not be loaded.',
+      cameraHintCdn:'Check the internet connection for the ZXing file, then refresh the page.',
+      singleOpening:'Opening camera for one scan…', continuousOpening:'Opening camera for continuous scanning…',
+      validEanWaiting:'Waiting for a valid EAN-13 barcode…',
+      matchingRead:'Waiting for a matching barcode read… {count}/{total}',
+      barcodeReadContinuous:'Barcode read. Waiting for the next barcode in continuous mode.',
+      singleCameraReady:'Rear camera is on. Hold an EAN-13 barcode in frame.',
+      continuousCameraReady:'Continuous scanning is on. Waiting for new EAN-13 barcodes.',
+      singleDone:'Barcode read. Single scan complete; camera stopped.',
+      scanStopped:'Scanning stopped; camera turned off.',
+      cameraPermissionDenied:'Camera permission was denied.',
+      cameraNotFound:'The rear camera was not found or is unavailable.',
+      cameraNotReadable:'The camera may be in use by another app.',
+      cameraStartFailed:'Could not start the camera: {error}',
+      cameraPermissionHint:'Allow camera access and try again.',
+      cameraLookupHint:'The rear camera was not found or is unavailable.',
+      cameraBusyHint:'Close other apps using the camera and try again.',
+      deliverySending:'Sending the verified barcode to the ESP32…',
+      deliveryQueued:'Sending the barcode to the USB keyboard, followed by Enter.',
+      deliveryNoUsb:'Barcode read and beep played. Connect the S2 Mini to the computer with a USB data cable.',
+      deliveryUnsupported:'Barcode read, but it contains a character the computer keyboard cannot send.',
+      deliveryBusy:'The USB keyboard is busy. Scan this barcode again.',
+      deliveryNotReady:'The USB keyboard is not ready yet; the barcode is saved on screen.',
+      deliveryConnectionFailed:'Could not reach the ESP32. Check that the phone and board are on the same Wi-Fi network.',
+      barcodeSendFailed:'Barcode read, but it could not be sent to the device.',
+      queueFull:'The sending queue is full. Wait a moment and scan again.',
+      copied:'Barcode copied to clipboard.', clipboardUnsupported:'Clipboard copy is not supported in this browser.',
+      newBarcodeWaiting:'Waiting for a new barcode.',
+      otaFileRequired:'Choose the firmware .bin file first.',
+      otaConfirm:'The selected firmware will be installed and the device will restart. Continue?',
+      otaUploading:'Uploading firmware…', otaComplete:'Upload complete. The device is restarting…',
+      otaFailed:'OTA update failed.'
+    }
+  };
+  const languageSelect = document.getElementById('language-select');
+  const storageKey = 'scanpro-ui-language';
+  let language = 'tr';
+  try {
+    const saved = localStorage.getItem(storageKey);
+    if (saved === 'tr' || saved === 'en') language = saved;
+  } catch (_) {}
+  function t(key, params) {
+    let value = strings[language][key] || strings.tr[key] || key;
+    if (params) value = value.replace(/\{(\w+)\}/g, (_, name) => params[name] == null ? '' : String(params[name]));
+    return value;
+  }
+  function setText(element, key, params) {
+    if (!element) return;
+    element.dataset.i18nKey = key;
+    element.dataset.i18nParams = JSON.stringify(params || {});
+    element.textContent = t(key, params);
+  }
+  function applyLanguage() {
+    document.documentElement.lang = language;
+    document.title = t('pageTitle');
+    languageSelect.value = language;
+    languageSelect.setAttribute('aria-label', t('language'));
+    document.querySelectorAll('[data-i18n]').forEach(element => {
+      element.textContent = t(element.dataset.i18n);
+    });
+    document.querySelectorAll('[data-i18n-key]').forEach(element => {
+      let params = {};
+      try { params = JSON.parse(element.dataset.i18nParams || '{}'); } catch (_) {}
+      element.textContent = t(element.dataset.i18nKey, params);
+    });
+  }
+  languageSelect.addEventListener('change', () => {
+    language = languageSelect.value === 'en' ? 'en' : 'tr';
+    try { localStorage.setItem(storageKey, language); } catch (_) {}
+    applyLanguage();
+  });
+  applyLanguage();
+  return { t, setText, applyLanguage };
+})();
+</script>
+<script>
+(() => {
+  const ui = window.scanproI18n;
+  const video = document.getElementById('video');
+  const statusEl = document.getElementById('status');
+  const dot = document.getElementById('dot');
+  const continuousButton = document.getElementById('continuous');
+  const singleButton = document.getElementById('single');
+  const stopButton = document.getElementById('stop');
+  const resultEl = document.getElementById('result');
+  const copyButton = document.getElementById('copy');
+  const deliveryEl = document.getElementById('delivery');
+  const cameraHint = document.getElementById('cameraHint');
+  const enterToggle = document.getElementById('enter-toggle');
+  const enterStorageKey = 'scanpro-send-enter';
+  let enterEnabled = true;
+  try {
+    const savedEnter = localStorage.getItem(enterStorageKey);
+    if (savedEnter === 'false') enterEnabled = false;
+  } catch (_) {}
+  enterToggle.checked = enterEnabled;
+  enterToggle.addEventListener('change', () => {
+    enterEnabled = enterToggle.checked;
+    try { localStorage.setItem(enterStorageKey, String(enterEnabled)); } catch (_) {}
+  });
+  const REQUIRED_STABLE_READS = 2;
+  const CONFIRM_WINDOW_MS = 5000;
+  const LATCH_RESET_MS = 1400;
+  let reader = null;
+  let controls = null;
+  let scanMode = null;
+  let candidateText = '';
+  let candidateCount = 0;
+  let candidateAt = 0;
+  let lastValidDecodeAt = 0;
+  let lastContinuousText = '';
+  let rearmTimer = null;
+  let lastText = '';
+  let audioContext = null;
+  let sending = false;
+  const sendQueue = [];
+
+  function setStatus(key, kind, params) {
+    ui.setText(statusEl, key, params);
+    dot.className = 'dot' + (kind ? ' ' + kind : '');
+  }
+
+  function setModeButtonsEnabled(enabled) {
+    continuousButton.disabled = !enabled;
+    singleButton.disabled = !enabled;
+  }
+
+  function isValidEan13(text) {
+    if (!/^\d{13}$/.test(text)) return false;
+    let sum = 0;
+    for (let i = 0; i < 12; i++) {
+      sum += Number(text[i]) * (i % 2 === 0 ? 1 : 3);
+    }
+    return (10 - (sum % 10)) % 10 === Number(text[12]);
+  }
+
+  function playScanBeep() {
+    try {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return;
+      if (!audioContext) audioContext = new AudioContextClass();
+      if (audioContext.state === 'suspended') audioContext.resume();
+
+      const now = audioContext.currentTime;
+      const peak = 0.45;
+      const notes = [
+        { frequency: 1046, start: 0, duration: 0.07 },
+        { frequency: 1568, start: 0.075, duration: 0.12 }
+      ];
+      for (const note of notes) {
+        const startAt = now + note.start;
+        const endAt = startAt + note.duration;
+        const oscillator = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+        oscillator.type = 'sine';
+        oscillator.frequency.value = note.frequency;
+        gain.gain.setValueAtTime(0.0001, startAt);
+        gain.gain.exponentialRampToValueAtTime(peak, startAt + 0.008);
+        gain.gain.setValueAtTime(peak, endAt - 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.0001, endAt);
+        oscillator.connect(gain);
+        gain.connect(audioContext.destination);
+        oscillator.start(startAt);
+        oscillator.stop(endAt + 0.005);
+      }
+    } catch (_) { }
+  }
+
+  async function refreshKeyboardStatus() {
+    try {
+      const response = await fetch('/api/status', { cache: 'no-store' });
+      const data = await response.json();
+      const ready = !!data.usbKeyboardConnected;
+      ui.setText(document.getElementById('usb-status'), ready ? 'usbReady' : 'usbWait');
+      document.getElementById('usb-dot').className = 'dot' + (ready ? ' ok' : '');
+    } catch (_) { }
+  }
+
+  function stopCamera(messageKey) {
+    scanMode = null;
+    if (rearmTimer) { clearInterval(rearmTimer); rearmTimer = null; }
+    if (controls) { controls.stop(); controls = null; }
+    if (reader) { reader.reset(); reader = null; }
+    if (video.srcObject) video.srcObject.getTracks().forEach(track => track.stop());
+    video.srcObject = null;
+    candidateText = '';
+    candidateCount = 0;
+    candidateAt = 0;
+    lastValidDecodeAt = 0;
+    lastContinuousText = '';
+    setModeButtonsEnabled(true);
+    stopButton.disabled = true;
+    if (messageKey) setStatus(messageKey, '');
+  }
+
+  async function sendToEsp32(text, sendEnter) {
+    ui.setText(deliveryEl, 'deliverySending');
+    try {
+      const response = await fetch('/api/scan', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'text/plain;charset=UTF-8',
+          'X-Scanpro-Enter': sendEnter ? 'true' : 'false'
+        },
+        body: text
+      });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      const acknowledgement = await response.json();
+      if (!acknowledgement.ok) throw new Error('Cihaz onayı alınamadı');
+      if (acknowledgement.keyboard === 'queued') {
+        ui.setText(deliveryEl, sendEnter ? 'deliveryQueuedEnter' : 'deliveryQueuedNoEnter');
+      } else if (acknowledgement.keyboard === 'not_connected') {
+        ui.setText(deliveryEl, 'deliveryNoUsb');
+      } else if (acknowledgement.keyboard === 'unsupported') {
+        ui.setText(deliveryEl, 'deliveryUnsupported');
+      } else if (acknowledgement.keyboard === 'busy') {
+        ui.setText(deliveryEl, 'deliveryBusy');
+      } else {
+        ui.setText(deliveryEl, 'deliveryNotReady');
+      }
+    } catch (_) {
+      ui.setText(deliveryEl, 'deliveryConnectionFailed');
+      setStatus('barcodeSendFailed', 'error');
+    }
+  }
+
+  async function drainSendQueue() {
+    if (sending) return;
+    sending = true;
+    while (sendQueue.length) {
+      const item = sendQueue.shift();
+      await sendToEsp32(item.text, item.sendEnter);
+    }
+    sending = false;
+  }
+
+  function acceptBarcode(text, modeAtRead) {
+    lastText = text;
+    resultEl.textContent = text;
+    copyButton.disabled = false;
+    playScanBeep();
+    if (navigator.vibrate) navigator.vibrate(70);
+    if (modeAtRead === 'single') {
+      stopCamera('singleDone');
+    } else {
+      setStatus('barcodeReadContinuous', 'ok');
+    }
+    if (sendQueue.length >= 10) {
+      ui.setText(deliveryEl, 'queueFull');
+      return;
+    }
+    sendQueue.push({ text, sendEnter: enterEnabled });
+    void drainSendQueue();
+  }
+
+  async function startCamera(mode) {
+    if (scanMode) return;
+    try {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (AudioContextClass && !audioContext) audioContext = new AudioContextClass();
+      if (audioContext && audioContext.state === 'suspended') await audioContext.resume();
+    } catch (_) { }
+
+    if (location.protocol !== 'https:' || !window.isSecureContext) {
+      setStatus('secureRequired', 'error');
+      return;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setStatus('cameraUnsupported', 'error');
+      ui.setText(cameraHint, 'cameraHintSecure');
+      return;
+    }
+    if (!window.ZXing || !ZXing.BrowserMultiFormatReader || !ZXing.DecodeHintType || !ZXing.BarcodeFormat) {
+      setStatus('zxingUnavailable', 'error');
+      ui.setText(cameraHint, 'cameraHintCdn');
+      return;
+    }
+
+    scanMode = mode;
+    candidateText = '';
+    candidateCount = 0;
+    candidateAt = 0;
+    lastValidDecodeAt = 0;
+    lastContinuousText = '';
+    setModeButtonsEnabled(false);
+    stopButton.disabled = false;
+    setStatus(mode === 'single' ? 'singleOpening' : 'continuousOpening', '');
+    try {
+      const hints = new Map();
+      hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.EAN_13]);
+      reader = new ZXing.BrowserMultiFormatReader(hints);
+      controls = await reader.decodeFromConstraints(
+        { video: { facingMode: { ideal: 'environment' }, width: { ideal: 960 }, height: { ideal: 540 } }, audio: false },
+        video,
+        (result) => {
+          if (!result || !scanMode) return;
+          const text = result.getText();
+          const format = result.getBarcodeFormat();
+          const now = Date.now();
+          if (format !== ZXing.BarcodeFormat.EAN_13 || !isValidEan13(text)) {
+            candidateText = '';
+            candidateCount = 0;
+            setStatus('validEanWaiting', '');
+            return;
+          }
+          lastValidDecodeAt = now;
+
+          if (scanMode === 'continuous' && text === lastContinuousText) {
+            candidateText = '';
+            candidateCount = 0;
+            return;
+          }
+          if (text === candidateText && now - candidateAt <= CONFIRM_WINDOW_MS) {
+            candidateCount++;
+          } else {
+            candidateText = text;
+            candidateCount = 1;
+          }
+          candidateAt = now;
+          if (candidateCount < REQUIRED_STABLE_READS) {
+            setStatus('matchingRead', '', { count: candidateCount, total: REQUIRED_STABLE_READS });
+            return;
+          }
+
+          const acceptedText = candidateText;
+          const acceptedMode = scanMode;
+          candidateText = '';
+          candidateCount = 0;
+          if (acceptedMode === 'continuous') lastContinuousText = acceptedText;
+          acceptBarcode(acceptedText, acceptedMode);
+        }
+      );
+      setStatus(mode === 'single'
+        ? 'singleCameraReady'
+        : 'continuousCameraReady', 'ok');
+      rearmTimer = setInterval(() => {
+        const now = Date.now();
+        if (candidateCount && now - candidateAt > CONFIRM_WINDOW_MS) {
+          candidateText = '';
+          candidateCount = 0;
+          candidateAt = 0;
+        }
+        if (scanMode === 'continuous' && lastContinuousText &&
+            lastValidDecodeAt && now - lastValidDecodeAt > LATCH_RESET_MS) {
+          lastContinuousText = '';
+          lastValidDecodeAt = 0;
+        }
+      }, 250);
+    } catch (error) {
+      stopCamera();
+      const name = error && error.name ? error.name : '';
+      let message = error && error.message ? error.message : String(error);
+      if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+        message = ui.t('cameraPermissionDenied');
+        ui.setText(cameraHint, 'cameraPermissionHint');
+      } else if (name === 'NotFoundError' || name === 'OverconstrainedError') {
+        message = ui.t('cameraNotFound');
+        ui.setText(cameraHint, 'cameraLookupHint');
+      } else if (name === 'NotReadableError') {
+        message = ui.t('cameraNotReadable');
+        ui.setText(cameraHint, 'cameraBusyHint');
+      }
+      setStatus('cameraStartFailed', 'error', { error: message });
+    }
+  }
+
+  continuousButton.addEventListener('click', () => startCamera('continuous'));
+  singleButton.addEventListener('click', () => startCamera('single'));
+  stopButton.addEventListener('click', () => stopCamera('scanStopped'));
+  copyButton.addEventListener('click', async () => {
+    if (!lastText) return;
+    try { await navigator.clipboard.writeText(lastText); ui.setText(deliveryEl, 'copied'); }
+    catch (_) { ui.setText(deliveryEl, 'clipboardUnsupported'); }
+  });
+  document.getElementById('clear').addEventListener('click', () => {
+    lastText = '';
+    ui.setText(resultEl, 'noneScanned');
+    copyButton.disabled = true;
+    ui.setText(deliveryEl, 'newBarcodeWaiting');
+  });
+  window.addEventListener('pagehide', () => stopCamera());
+  window.addEventListener('beforeunload', () => stopCamera());
+  refreshKeyboardStatus();
+  setInterval(refreshKeyboardStatus, 2000);
+})();
+(() => {
+  const fileInput = document.getElementById('ota-file');
+  const button = document.getElementById('ota-button');
+  const status = document.getElementById('ota-status');
+  button.addEventListener('click', async () => {
+    const file = fileInput.files && fileInput.files[0];
+    if (!file) { window.scanproI18n.setText(status, 'otaFileRequired'); return; }
+    if (!confirm(window.scanproI18n.t('otaConfirm'))) return;
+    button.disabled = true;
+    window.scanproI18n.setText(status, 'otaUploading');
+    try {
+      const response = await fetch('/api/ota', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/octet-stream' },
+        body: file
+      });
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw new Error(result.message || 'OTA yüklemesi başarısız.');
+      window.scanproI18n.setText(status, 'otaComplete');
+    } catch (error) {
+      window.scanproI18n.setText(status, 'otaFailed');
+      button.disabled = false;
+    }
+  });
+})();</script>
+</body>
+</html>
