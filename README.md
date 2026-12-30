@@ -2,6 +2,11 @@
 
 SCAN PRO reads EAN-13 barcodes with a phone camera and sends the digits to a computer as USB keyboard input. The browser interface and first-time Wi-Fi setup are available in Turkish and English. It is an experimental personal project.
 
+<p>
+  <a href="https://github.com/aaytun-cyber/scanpro-barcode-reader" style="display:inline-block;box-sizing:border-box;margin:4px 8px 4px 0;padding:9px 14px;border:1px solid #17663a;border-radius:6px;font-weight:600;text-decoration:none;background:#17663a;color:#fff;">View on GitHub</a>
+  <a href="https://github.com/aaytun-cyber/scanpro-barcode-reader/archive/refs/heads/main.zip" style="display:inline-block;box-sizing:border-box;margin:4px 8px 4px 0;padding:9px 14px;border:1px solid #17663a;border-radius:6px;font-weight:600;text-decoration:none;background:transparent;color:#17663a;">Download Source Code (ZIP)</a>
+</p>
+
 ## Current release
 
 - Firmware: v3.0.5
